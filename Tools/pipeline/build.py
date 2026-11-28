@@ -886,9 +886,21 @@ MUSIC_EXCERPTS = (0.08, 0.46, 0.84)     # excerpts scored while searching: where
 MUSIC_EXCERPT_S = 8.0
 MUSIC_GAP_S = 0.4                       # silence between excerpts, so that the detectors let go
 MUSIC_SNR_DB = 6.0                      # a band counts where the music stands this far above the machine's noise
-MUSIC_DARK = ((5.0, 2.0), (10.0, 1.5))  # (up to ips, weight): above 2 kHz, where the model is brighter than the
+MUSIC_DARK = ((5.0, 2.0), (10.0, 2.0))  # (up to ips, weight): above 2 kHz, where the model is brighter than the
                                         # machine, its squared error counts this much more: at the slow speeds,
                                         # rather a shade dark than a shade bright
+MUSIC_PINK_DARK = ((5.0, 1.0), (10.0, 0.0))  # (up to ips, weight): above 2 kHz, where the model's pink noise is
+                                        # duller than the part of the machine's that follows the input. At 7.5 ips
+                                        # that part stays most of the machine's treble even driven hard, and
+                                        # counting it held the treble up against the music: the mix driven hard
+                                        # came out about 1 dB brighter than the machine's. There the pink noise
+                                        # only stops the model being too bright
+MUSIC_TOP_CAP = ((5.0, 0.0, 0.0), (10.0, 26.0, 0.5))  # (up to ips, weight, margin dB): on a pass driven above
+                                        # MUSIC_TOP_CAP_FROM_DB, where the mix's top end (6-13 kHz against the mids)
+                                        # comes out brighter than the machine's less the margin, the excess counts as
+                                        # much as this many bands (times _dark_weight): at 7.5 ips, driven hard,
+                                        # rather a shade darker than the machine than a shade brighter. 0: off
+MUSIC_TOP_CAP_FROM_DB = 6.0
 MUSIC_ALPHAS = (0.25, 0.5, 0.75)        # shares of P(f) as shared pre-emphasis tried first, then +-0.125
 MUSIC_DETECTORS = ((0.0, 0.0), (5.0, 0.25), (5.0, 0.5), (5.0, 0.75))  # treble detectors tried first: peaks, or
                                         # the energy over 5 ms with 1/4, 1/2 or 3/4 of the peaks mixed in
@@ -896,7 +908,7 @@ MUSIC_WINDOWS = (1.0, 2.0, 5.0, 10.0, 20.0)   # energy windows the search walks 
 MUSIC_PEAK_STEP = 0.125                 # ...and the peak share, in steps of this
 MUSIC_PINK_WEIGHT = 0.3                 # the capture's pink noise (to +13 VU) counts this much against the music
 MUSIC_PINK_TOP_VU = 13.0
-MUSIC_LEAKS = (0.1, 0.2, 0.35)
+MUSIC_LEAKS = (0.05, 0.1, 0.2, 0.35)
 MUSIC_RELEASES = (20.0, 40.0, 60.0, 100.0)
 MUSIC_SEARCH_RELEASE = 40.0
 MUSIC_OS = 4                            # oversampling while fitting (the hot passes' harmonics must not alias)
@@ -904,6 +916,15 @@ MUSIC_OS = 4                            # oversampling while fitting (the hot pa
 
 def _dark_weight(speed):
     return next((w for top, w in MUSIC_DARK if float(speed) <= top), 1.0)
+
+
+def _pink_dull_weight(speed):
+    return next((w for top, w in MUSIC_PINK_DARK if float(speed) <= top), 1.0)
+
+
+def _top_cap(speed):
+    """(weight, margin dB) of the top-end cap at this speed (MUSIC_TOP_CAP)."""
+    return next(((w, mg) for top, w, mg in MUSIC_TOP_CAP if float(speed) <= top), (0.0, 0.0))
 
 
 def music_drift(passes):
@@ -993,7 +1014,9 @@ def music_error(model, targets, speed, renderer, factor=MUSIC_OS, detail=False, 
     plain total power; where it doesn't (driven hard: the machine's own distortion products and its
     modulation of the highs, which the model can't make), the model isn't asked to make up for them with
     clean treble. Bands lost in the machine's noise are left out; errors above 2 kHz where the model is
-    brighter are weighted by _dark_weight(speed). With detail, per pass: (drive, rms of the total power,
+    brighter are weighted by _dark_weight(speed); where _top_cap(speed) has a weight, on a pass driven hard
+    a top end (6-13 kHz against the mids) brighter than the machine's less its margin counts as that many
+    bands more. With detail, per pass: (drive, rms of the total power,
     its mean above 1.8 kHz, top end 6-13 kHz and presence 2.5-5 kHz re the mids 250 Hz-2 kHz, machine and
     model, per-band total power errors). sums: the weighted sum of squares and of weights instead. pink:
     also render these pink-noise sections (broadband_sections) and return their outputs."""
@@ -1002,7 +1025,7 @@ def music_error(model, targets, speed, renderer, factor=MUSIC_OS, detail=False, 
     cent = np.array(BB_BANDS)
     hi2, hi18 = cent >= 2000.0, cent >= 1800.0
     mid, top, pres = (cent >= 250) & (cent <= 2000), (cent >= 6000) & (cent <= 13000), (cent >= 2500) & (cent <= 5000)
-    dark = _dark_weight(speed)
+    dark, (cap, margin) = _dark_weight(speed), _top_cap(speed)
     jobs = [(t['x'], t['level']) for t in targets]
     if pink:
         b_ = int(BB_SEARCH_WINDOW[1] * FS)
@@ -1025,6 +1048,11 @@ def music_error(model, targets, speed, renderer, factor=MUSIC_OS, detail=False, 
         w = np.where(hi2 & (e_fit > 0), dark, 1.0) * t['ok']
         num += float(np.sum(w * e_fit ** 2))
         den += float(np.sum(w))
+        if cap > 0 and t['level'] > MUSIC_TOP_CAP_FROM_DB:
+            sel = top & t['ok']
+            over = float(np.mean(bs[sel] - t['Bm'][sel]) - np.mean(bs[mid] - t['Bm'][mid])) + margin if sel.any() else 0.0
+            num += cap * dark * max(over, 0.0) ** 2
+            den += cap
         if detail:
             bal = lambda v, sel: float(np.mean(v[sel] - t['bx'][sel]) - np.mean(v[mid] - t['bx'][mid]))   # noqa: E731
             ok = t['ok']
@@ -1040,18 +1068,19 @@ def music_error(model, targets, speed, renderer, factor=MUSIC_OS, detail=False, 
 def pink_window_sums(pink, ys, speed):
     """How far the model's pink noise falls outside the machine's, per 1/3 octave and section: above the
     machine's total power (too bright: errors above 2 kHz weighted by _dark_weight), or below the part of
-    the machine's output that follows the input (too dull). In between it is as close as the model can
-    get: on tape a growing share of dense highs stops following the input (distortion products, the tape's
-    own modulation), which the model can't make. Weighted sum of squares and of weights."""
+    the machine's output that follows the input (too dull: above 2 kHz weighted by _pink_dull_weight). In
+    between it is as close as the model can get: on tape a growing share of dense highs stops following the
+    input (distortion products, the tape's own modulation), which the model can't make. Weighted sum of
+    squares and of weights."""
     a, b = int(BB_SEARCH_WINDOW[0] * FS), int(BB_SEARCH_WINDOW[1] * FS)
     hi2 = np.array(BB_BANDS) >= 2000.0
-    dark = _dark_weight(speed)
+    dark, dull = _dark_weight(speed), _pink_dull_weight(speed)
     num = den = 0.0
     for (lv, xin, drive, ref, ref_t), y in zip(pink, ys):
         tot = _band_levels(y[a:b]) - ref_t
         coh = coherent_levels(xin[a:b], y[a:b]) - ref
         e = np.where(tot > 0, tot, np.minimum(coh, 0.0))
-        w = np.where(hi2 & (e > 0), dark, 1.0)
+        w = np.where(hi2 & (e > 0), dark, np.where(hi2 & (e < 0), dull, 1.0))
         num += float(np.sum(w * e ** 2))
         den += float(np.sum(w))
     return num, den
@@ -1277,7 +1306,8 @@ def build(tape, speed, r0, r6, out_path, log=print, extra_meta=None, broadband=T
                      'presence_machine_model_db': [[round(v, 2) for v in r_[4]] for r_ in rows],
                      'band_errors_db': [[None if not np.isfinite(v) else round(float(v), 2) for v in r_[5]] for r_ in rows],
                      'drift_db': [round(float(v), 2) for v in music_drift(music)],
-                     'dark_weight': _dark_weight(speed)}
+                     'dark_weight': _dark_weight(speed), 'pink_dull_weight': _pink_dull_weight(speed),
+                     'top_cap_weight_margin': list(_top_cap(speed))}
         log(f'  using {describe(layout, leak)}, '
             + (f'energy over {det:g} ms' + (f' with {peak_mix:g} of the peaks' if peak_mix else '') if det else 'peak')
             + f' treble detectors, {alpha:g} of P as shared pre-emphasis, release {rel:g} ms; all of the music: '

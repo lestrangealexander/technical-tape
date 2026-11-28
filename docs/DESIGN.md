@@ -164,13 +164,18 @@ in ─► INPUT ─► ÷ refPeak ─► P(f) (min-phase FIR) ─► x_p
     and modulation (at +19 dB at 7½ ips, 3–6 dB of 10–16 kHz doesn't follow the input), which the
     model can't make, and it isn't asked to make up for them with clean treble (fitted on total power,
     6–10 kHz came out 2 dB too bright there to pay for a dark 16 kHz). Above 2 kHz an error where the
-    model is brighter counts twice at 3¾ ips and 1.5 times at 7½ (rather a shade dark than a shade
-    bright). The capture's pink noise (−10 VU to the hot pass's first section) counts 0.3 as much,
-    scored the same way. The search: the treble layout (one band from 5 or 10 kHz at 15 ips; at 7½
+    model is brighter counts twice at 3¾ and 7½ ips (rather a shade dark than a shade bright). The
+    capture's pink noise (−10 VU to the hot pass's first section) counts 0.3 as much, scored the same
+    way, except that at 7½ ips it only stops the model being too bright: there the machine keeps pink
+    noise's highs mostly following the input even driven hard, and holding the model to them kept a
+    driven mix's top end about 1 dB brighter than the machine's (0.9.4). And at 7½ ips, on a pass driven
+    above +6 dB, the mix's top end (6–13 kHz against the mids) must come out at least 0.5 dB under the
+    machine's: any excess counts as much as a whole pass of bands (driven hard, rather a shade darker
+    than the machine than a shade brighter). The search: the treble layout (one band from 5 or 10 kHz at 15 ips; at 7½
     ips one band from 2.5 or 5 kHz, or two, 5–10 kHz and 10 kHz up; at 3¾ ips two bands, 5–10 kHz and
     10 kHz up or 4–8 kHz and 8 kHz up) at `α` = ¼, ½, ¾ with four band detectors (peaks; energy over 5 ms with ¼, ½
     or ¾ of the peaks), then from the best the peak share in steps of ⅛ and the window along 1, 2, 5,
-    10, 20 ms for as long as either improves, `α` ±⅛, the leak (0.1, 0.2, 0.35: only the treble
+    10, 20 ms for as long as either improves, `α` ±⅛, the leak (0.05, 0.1, 0.2, 0.35: only the treble
     kernels change) and the release (20–100 ms). The build log and the QC report give the error per
     pass, the top end and presence against the machine's, the per-band errors, and the pink noise's.
     Without music passes the treble stage is fitted on the pink noise's coherent power alone, as up to
@@ -254,17 +259,17 @@ every setting from −18 to +18 dB in 1 dB steps.
 | | ATR 15 | ATR 7½ | ATR 3¾ | Maxell 15 | Maxell 7½ | Maxell 3¾ |
 |---|---|---|---|---|---|---|
 | Music onto the tape (dB re the main capture) | −10.3 / −0.3 / +18.8 | −10.2 / −0.1 / +19.0 | −10.0 / −0.2 / +19.1 | −10.3 / −0.6 / +17.8 | −10.0 / +0.2 / +18.1 | −9.8 / −0.2 / +17.9 |
-| All of the music, 1/3-octave rms: 0.9.3 → 0.9.4 | 0.49 → 0.43 dB | 0.77 → 0.46 dB | 4.81 → 1.28 dB | 0.47 → 0.45 dB | 0.88 → 0.51 dB | 2.17 → 1.02 dB |
-| … per pass, 0.9.4 | 0.33 / 0.28 / 0.60 dB | 0.16 / 0.22 / 0.76 dB | 0.28 / 0.68 / 2.10 dB | 0.31 / 0.28 / 0.65 dB | 0.16 / 0.40 / 0.78 dB | 0.19 / 0.81 / 1.57 dB |
-| Top end (6–13 kHz re 250 Hz–2 kHz) at 0 dB: machine / 0.9.3 / 0.9.4 | +1.5 / +1.2 / +1.2 | +1.9 / +1.8 / +1.8 | +4.3 / +1.5 / +3.8 | +0.7 / +0.5 / +0.5 | −0.6 / −0.9 / −1.0 | +0.6 / −1.2 / −0.1 |
-| … driven hard | +1.6 / −0.0 / +0.5 | +1.4 / +1.6 / +2.4 | +0.4 / −14.3 / +0.0 | +0.5 / +0.2 / +0.6 | −1.2 / −1.1 / +0.0 | −4.1 / −10.2 / −3.6 |
-| Presence (2.5–5 kHz) driven hard: machine / 0.9.3 / 0.9.4 | +1.0 / +1.0 / +0.9 | +0.4 / +0.1 / −0.2 | +0.4 / −2.5 / −1.3 | +0.8 / +1.0 / +0.9 | −0.4 / −0.6 / −0.6 | −1.0 / −0.6 / −0.6 |
-| Top end from INPUT −18 to +18 dB: 0.9.3 → 0.9.4 | −1.5 → −1.0 dB | −0.3 → +0.5 dB | −18.0 → −4.0 dB | −0.1 → +0.2 dB | +0.1 → +1.1 dB | −10.7 → −4.1 dB |
-| … largest change per 1 dB of INPUT | 0.10 → 0.08 dB | 0.04 → 0.09 dB | 0.94 → 0.25 dB | 0.09 → 0.09 dB | 0.10 → 0.12 dB | 0.56 → 0.34 dB |
+| All of the music, 1/3-octave rms: 0.9.3 → 0.9.5 | 0.49 → 0.43 dB | 0.77 → 0.75 dB | 4.81 → 1.28 dB | 0.47 → 0.45 dB | 0.88 → 0.89 dB | 2.17 → 1.02 dB |
+| … per pass, 0.9.5 | 0.33 / 0.28 / 0.60 dB | 0.15 / 0.29 / 1.26 dB | 0.28 / 0.68 / 2.10 dB | 0.31 / 0.28 / 0.65 dB | 0.14 / 0.35 / 1.50 dB | 0.19 / 0.81 / 1.57 dB |
+| Top end (6–13 kHz re 250 Hz–2 kHz) at 0 dB: machine / 0.9.3 / 0.9.5 | +1.5 / +1.2 / +1.2 | +1.9 / +1.8 / +1.6 | +4.3 / +1.5 / +3.8 | +0.7 / +0.5 / +0.5 | −0.6 / −0.9 / −1.0 | +0.6 / −1.2 / −0.1 |
+| … driven hard | +1.6 / −0.0 / +0.5 | +1.4 / +1.6 / +0.8 | +0.4 / −14.3 / +0.0 | +0.5 / +0.2 / +0.6 | −1.2 / −1.1 / −1.2 | −4.1 / −10.2 / −3.6 |
+| Presence (2.5–5 kHz) driven hard: machine / 0.9.3 / 0.9.5 | +1.0 / +1.0 / +0.9 | +0.4 / +0.1 / −0.9 | +0.4 / −2.5 / −1.3 | +0.8 / +1.0 / +0.9 | −0.4 / −0.6 / −1.1 | −1.0 / −0.6 / −0.6 |
+| Top end from INPUT −18 to +18 dB: 0.9.3 → 0.9.5 | −1.5 → −1.0 dB | −0.3 → −1.0 dB | −18.0 → −4.0 dB | −0.1 → +0.2 dB | +0.1 → +0.0 dB | −10.7 → −4.1 dB |
+| … largest change per 1 dB of INPUT | 0.10 → 0.08 dB | 0.04 → 0.06 dB | 0.94 → 0.25 dB | 0.09 → 0.09 dB | 0.10 → 0.08 dB | 0.56 → 0.34 dB |
 | Loudness of the mix across INPUT with AG on (spread) | 3.5 dB → under 0.1 dB | 8.7 dB → under 0.1 dB | 13.5 dB → under 0.1 dB | 2.5 dB → under 0.1 dB | 6.5 dB → under 0.1 dB | 13.0 dB → under 0.1 dB |
-| Treble stage (fitted): bands; detectors; shared pre-emphasis; leak; release | 10 kHz up; peak; α 0.125; leak 0.2; release 20 ms | 5–10 kHz and 10 kHz up; energy 1 ms + 0.375 peak; α 0.375; leak 0; release 60 ms | 5–10 kHz and 10 kHz up; energy 20 ms + 0.5 peak; α 0.5; leak 0; release 20 ms | 10 kHz up; peak; α 0.875; leak 0.35; release 20 ms | 5–10 kHz and 10 kHz up; energy 1 ms + 0.75 peak; α 0.375; leak 0; release 60 ms | 5–10 kHz and 10 kHz up; energy 20 ms + 0.875 peak; α 0.625; leak 0; release 20 ms |
-| Pink noise to +13 VU: how far outside the machine (above its total power, or below the part that follows the input), rms | 0.54 dB | 0.85 dB | 1.25 dB | 0.52 dB | 1.10 dB | 1.13 dB |
-| … total power above 1.8 kHz per section | −0.0 / −0.3 / −0.4 / −0.3 / −0.2 / +0.1 dB | −0.1 / −0.2 / −0.2 / −0.1 / −0.1 / +1.2 dB | +0.4 / +0.1 / −0.4 / −0.3 / +2.4 / +4.3 dB | −0.1 / −0.1 / −0.2 / −0.0 / −0.2 / +0.2 dB | −0.2 / −0.6 / −1.2 / −1.3 / −0.1 / +1.7 dB | +0.4 / +0.4 / +0.4 / −0.7 / +5.9 / +7.9 dB |
+| Treble stage (fitted): bands; detectors; shared pre-emphasis; leak; release | 10 kHz up; peak; α 0.125; leak 0.2; release 20 ms | 5–10 kHz and 10 kHz up; peak; α 0.25; leak 0; release 60 ms | 5–10 kHz and 10 kHz up; energy 20 ms + 0.5 peak; α 0.5; leak 0; release 20 ms | 10 kHz up; peak; α 0.875; leak 0.35; release 20 ms | 5 kHz up; peak; α 0.125; leak 0.05; release 40 ms | 5–10 kHz and 10 kHz up; energy 20 ms + 0.875 peak; α 0.625; leak 0; release 20 ms |
+| Pink noise to +13 VU: how far outside the machine (above its total power, or below the part that follows the input), rms | 0.54 dB | 1.51 dB | 1.25 dB | 0.52 dB | 2.01 dB | 1.13 dB |
+| … total power above 1.8 kHz per section | −0.0 / −0.3 / −0.4 / −0.3 / −0.2 / +0.1 dB | −0.2 / −1.1 / −1.7 / −2.4 / −1.1 / +0.3 dB | +0.4 / +0.1 / −0.4 / −0.3 / +2.4 / +4.3 dB | −0.1 / −0.1 / −0.2 / −0.0 / −0.2 / +0.2 dB | +0.0 / −1.2 / −2.5 / −2.5 / −0.8 / +0.9 dB | +0.4 / +0.4 / +0.4 / −0.7 / +5.9 / +7.9 dB |
 | … sections (VU) | −10 / 0 / +3 / +13 / +23 / +26 | −10 / 0 / +3 / +12 / +22 / +25 | −10 / 0 / +3 / +12 / +22 / +25 | −10 / 0 / +3 / +13 / +23 / +26 | −10 / 0 / +3 / +13 / +23 / +26 | −10 / 0 / +3 / +13 / +23 / +26 |
 
 What the music says. 0.9.3's treble stage read the highs by their peaks: a mix's highs (cymbals,
@@ -274,8 +279,11 @@ the tape; 0.9.3's came down 16 dB (ATR), and moved up to 0.9 dB for every dB of 
 their energy with a share of their peaks, the highs now come down as the machine's do, and every
 model moves smoothly (at most 0.34 dB of top end per dB of INPUT). At the 15 ips speeds the fit
 chose peak detectors again, with a leak, and the music error is a little lower than 0.9.3's.
-Driven hard at 7½ ips the top end still comes up about a dB against the mids where the machine's
-eases off; at 3¾ ips it is a shade darker than the machine's at 0 dB, as asked. Auto gain, made on
+Driven hard at 7½ ips the top end now eases off as the machine's does and sits at or a shade under
+it, as asked (0.9.5, which refitted only the 7½ ips models; at the hottest pass ATR 0.6 dB under,
+Maxell level with it, the highs as a whole about 1 dB under; 0.9.4 had them 1 dB over, and matched
+the music overall more closely, 0.46 and 0.51 dB, by staying brighter there); at 3¾ ips the top end
+is a shade darker than the machine's at 0 dB. Auto gain, made on
 the mix, holds its loudness to within 0.1 dB across the whole INPUT range (0.9.3, made on pink
 noise: up to 13.5 dB).
 
@@ -289,10 +297,10 @@ noise: up to 13.5 dB).
 | 1 kHz at 0 VU: level; H2, H3 capture → model; waveform match | +0.1 dB; −49.4 → −49.1, −46.5 → −46.5 dB; −70 dB | 0.0 dB; −49.3 → −49.2, −49.6 → −50.3 dB; −66 dB | −0.3 dB; −46.5 → −46.7, −43.2 → −43.6 dB; −58 dB |
 | 3.15 kHz at −10 VU: level; H3 capture → model; waveform match | +0.1 dB; −65.0 → −64.6 dB; −73 dB | −0.2 dB; −60.5 → −60.1 dB; −62 dB | +0.2 dB; −48.2 → −46.2 dB; −56 dB |
 | 1 kHz at +22 VU (nearly square): level; THD capture → model; waveform match | +0.1 dB; −8.7 → −8.8 dB; −39 dB | +0.1 dB; −12.8 → −13.0 dB; −35 dB | −0.5 dB; −17.0 → −16.7 dB; −34 dB |
-| Pink noise, the part that follows the input, 1/3-octave rms (63 Hz–16 kHz, six sections) | 0.66 dB | 1.32 dB | 4.15 dB |
-| … mean per section at −10 / +0 / +3 / +13 / +23 / +26 VU | −0.07 / −0.06 / −0.10 / −0.25 / −0.02 / −0.10 dB | +0.02 / −0.01 / −0.01 / +0.04 / +0.61 / +1.42 dB | +0.34 / +1.31 / +1.28 / +3.93 / +4.36 / +4.37 dB |
-| … above 1.8 kHz | −0.02 / −0.26 / −0.39 / −0.08 / +0.68 / +0.70 dB | +0.06 / −0.07 / +0.04 / +1.04 / +1.68 / +2.40 dB | +0.87 / +3.38 / +4.00 / +6.91 / +3.96 / +3.37 dB |
-| … total power instead, rms; above 1.8 kHz | 0.62 dB; −0.0 / −0.3 / −0.4 / −0.3 / −0.2 / +0.1 | 1.06 dB; −0.1 / −0.2 / −0.2 / −0.1 / −0.1 / +1.2 | 3.01 dB; +0.4 / +0.1 / −0.4 / −0.3 / +2.4 / +4.3 |
+| Pink noise, the part that follows the input, 1/3-octave rms (63 Hz–16 kHz, six sections) | 0.66 dB | 1.43 dB | 4.15 dB |
+| … mean per section at −10 / +0 / +3 / +13 / +23 / +26 VU | −0.07 / −0.06 / −0.10 / −0.25 / −0.02 / −0.10 dB | −0.04 / −0.34 / −0.49 / −0.49 / +0.63 / +1.31 dB | +0.34 / +1.31 / +1.28 / +3.93 / +4.36 / +4.37 dB |
+| … above 1.8 kHz | −0.02 / −0.26 / −0.39 / −0.08 / +0.68 / +0.70 dB | −0.08 / −1.00 / −1.42 / −1.42 / +0.30 / +1.08 dB | +0.87 / +3.38 / +4.00 / +6.91 / +3.96 / +3.37 dB |
+| … total power instead, rms; above 1.8 kHz | 0.62 dB; −0.0 / −0.3 / −0.4 / −0.3 / −0.2 / +0.1 | 1.67 dB; −0.2 / −1.1 / −1.7 / −2.4 / −1.1 / +0.3 | 3.01 dB; +0.4 / +0.1 / −0.4 / −0.3 / +2.4 / +4.3 |
 | Wow & flutter measured (unweighted 2σ / weighted rms) | 0.031 / 0.010 % | 0.055 / 0.013 % | 0.147 / 0.036 % |
 
 **Maxell** (15 ips from the second normal pass, `V2`: see `docs/CAPTURES.md`)
@@ -305,10 +313,10 @@ noise: up to 13.5 dB).
 | 1 kHz at 0 VU: level; H2, H3 capture → model; waveform match | 0.0 dB; −50.0 → −49.9, −53.5 → −54.4 dB; −68 dB | +0.2 dB; −49.8 → −49.8, −54.1 → −54.6 dB; −72 dB | +0.2 dB; −47.1 → −47.8, −45.1 → −44.4 dB; −61 dB |
 | 3.15 kHz at −10 VU: level; H3 capture → model; waveform match | +0.2 dB; −69.4 → −68.7 dB; −70 dB | 0.0 dB; −63.0 → −64.9 dB; −60 dB | +2.5 dB; −52.7 → −48.7 dB; −56 dB |
 | 1 kHz at +22 VU (nearly square): level; THD capture → model; waveform match | +0.2 dB; −8.1 → −8.0 dB; −37 dB | −0.2 dB; −11.7 → −11.7 dB; −36 dB | −0.4 dB; −16.4 → −16.2 dB; −37 dB |
-| Pink noise, the part that follows the input, 1/3-octave rms (63 Hz–16 kHz, six sections) | 0.75 dB | 1.22 dB | 3.90 dB |
-| … mean per section at −10 / +0 / +3 / +13 / +23 / +26 VU | −0.06 / −0.07 / −0.15 / −0.46 / −0.44 / −0.48 dB | −0.01 / −0.15 / −0.44 / −0.25 / +0.66 / +1.44 dB | +0.46 / +1.01 / +1.04 / +2.10 / +4.12 / +4.31 dB |
-| … above 1.8 kHz | −0.03 / −0.07 / −0.11 / +0.12 / +0.53 / +0.58 dB | −0.08 / −0.49 / −1.06 / −0.35 / +0.90 / +1.99 dB | +0.98 / +3.69 / +4.46 / +4.16 / +5.33 / +5.41 dB |
-| … total power instead, rms; above 1.8 kHz | 0.72 dB; −0.1 / −0.1 / −0.2 / −0.0 / −0.2 / +0.2 | 1.29 dB; −0.2 / −0.6 / −1.2 / −1.3 / −0.1 / +1.7 | 3.50 dB; +0.4 / +0.4 / +0.4 / −0.7 / +5.9 / +7.9 |
+| Pink noise, the part that follows the input, 1/3-octave rms (63 Hz–16 kHz, six sections) | 0.75 dB | 2.00 dB | 3.90 dB |
+| … mean per section at −10 / +0 / +3 / +13 / +23 / +26 VU | −0.06 / −0.07 / −0.15 / −0.46 / −0.44 / −0.48 dB | +0.04 / −0.34 / −0.80 / −0.27 / +0.77 / +1.45 dB | +0.46 / +1.01 / +1.04 / +2.10 / +4.12 / +4.31 dB |
+| … above 1.8 kHz | −0.03 / −0.07 / −0.11 / +0.12 / +0.53 / +0.58 dB | +0.08 / −1.10 / −2.39 / −1.86 / −0.62 / +0.46 dB | +0.98 / +3.69 / +4.46 / +4.16 / +5.33 / +5.41 dB |
+| … total power instead, rms; above 1.8 kHz | 0.72 dB; −0.1 / −0.1 / −0.2 / −0.0 / −0.2 / +0.2 | 2.01 dB; +0.0 / −1.2 / −2.5 / −2.5 / −0.8 / +0.9 | 3.50 dB; +0.4 / +0.4 / +0.4 / −0.7 / +5.9 / +7.9 |
 | Wow & flutter measured (unweighted 2σ / weighted rms) | 0.026 / 0.008 % | 0.055 / 0.012 % | 0.152 / 0.040 % |
 
 What the numbers say. Single tones are reproduced at every level the machine was driven to,
@@ -317,19 +325,21 @@ leaves them exactly as they were, whatever its detectors (`validate_capture.py` 
 figures to 0.1 dB). (Maxell 3¾ ips is the exception at 3.15 kHz, −10 VU: its sweeps wander ±1 dB
 from one level to the next around 2–4 kHz, the tape's contact at that speed, and the model follows
 them, so the steady tone comes out 2.5 dB above the capture's.) Pink noise is now a check, not the
-fit: up to +13 VU its total treble power is within about 1 dB of the machine's at every speed (at 3¾
-ips 0.9.3's was 1–4 dB under it, the part that follows the input matched instead); the hot pass's
-pink noise at 3¾ ips (+22 VU and up, past any INPUT setting) is still 2–8 dB brighter. A growing
+fit: up to +13 VU its total treble power is within about 1 dB of the machine's at 3¾ and 15 ips (at 3¾
+ips 0.9.3's was 1–4 dB under it, the part that follows the input matched instead), and 1–2.5 dB under
+it at 7½ ips, where it only stops the model being too bright; the hot pass's pink noise at 3¾ ips
+(+22 VU and up, past any INPUT setting) is still 2–8 dB brighter. A growing
 share of the machine's highs stops following the input as the level goes up (at 3¾ ips about half
 the power above 6 kHz on pink noise at 0 VU; on the mix at +19 dB at 7½ ips, 3–6 dB of 10–16 kHz);
 the model can't make that part and isn't asked to make up for it. The second harmonic above about
 4 kHz is gated conservatively at the slow speeds, where flutter residue raises the noise estimate:
 it comes out up to 9 dB lower than measured at −10 VU (7½ ips: −58 → −67 dB at 6.3 kHz).
 
-The C++ engine matches the Python reference on the real models to −110 dB (ATR 3¾ ips −111.2,
-Maxell 3¾ ips −109.6, Maxell 15 ips −112.6 dB), the energy detectors included, and runs them at
+The C++ engine matches the Python reference on the real models to −108 dB rms or better (ATR 3¾
+ips −111.2, Maxell 3¾ ips −109.6, Maxell 7½ ips −108.4, Maxell 15 ips −112.6 dB), the energy
+detectors included, and runs them at
 about 2× real time in stereo at 8× oversampling on one core of the build server (0.9.3's models: the
-same within 7 %; the second treble band at 7½ ips costs about that).
+same within 7 %).
 
 ### On the virtual tape machine
 
@@ -379,12 +389,13 @@ real ATR 3¾ ips model.
   distortion products and its own modulation of the highs) is not made: the model gives the part
   that follows, and the fit doesn't let it stand in for the rest with clean treble.
 - Driven very hard (the music at +18–19 dB onto the tape), at the slow speeds a mix's 6–10 kHz comes
-  out up to 2 dB brighter than the machine's and its top octave (12.5–16 kHz) 2–8 dB darker: there the
+  out up to 2 dB brighter than the machine's (at 3¾ ips; at 7½ up to 1 dB) and its top octave (12.5–16
+  kHz) 2–8 dB darker: there the
   machine's top octave is mostly its own distortion products and modulation, and the upper harmonics
   of the highs are gated conservatively at the slow speeds. The lowest octave (50–60 Hz) comes out 1–2
   dB under, and at ATR 3¾ ips the presence (2–4 kHz) 1.5–3 dB under: the shared detector compresses a
-  whole mix by its loudest part, the low end. At 7½ ips this shows as a top end that comes up about a
-  dB against the mids at the top of the INPUT range, where the machine's eases off half a dB.
+  whole mix by its loudest part, the low end. At 7½ ips the fit leans dark there by design (section 4,
+  step 8b): the top end at or a shade under the machine's, the presence about 1 dB under.
 - The treble detectors are a compromise between two kinds of material: a mix's highs saturate on the
   machine about as an energy detector says, pink noise's (continuous, dense highs) more as a peak
   detector says. The fit takes a mix of the two, weighted to music. Pink noise driven far past any INPUT

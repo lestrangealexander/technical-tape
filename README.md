@@ -11,11 +11,11 @@ measured wow and flutter, and a saturation curve that keeps going past the hotte
 **Status:** all six models, ATR and Maxell at 3¾, 7½ and 15 ips, are built from the real captures,
 measured from −30 VU to about +35 VU: the hot passes went onto the tape about 22½ dB above the
 normal ones, so the whole drive range of the INPUT knob is measured rather than extrapolated. A
-treble stage lets the highs saturate on their own level, as on tape (in two bands at 3¾ and 7½ ips,
-where the top octave saturates apart from the octave below it), reading the highs' energy as well as
-their peaks. It is fitted to a mix recorded through the machine at three levels on every tape and
+treble stage lets the highs saturate on their own level, as on tape (in two bands where the top
+octave saturates apart from the octave below it: at 3¾ ips, and ATR at 7½), reading the highs' energy
+as well as their peaks. It is fitted to a mix recorded through the machine at three levels on every tape and
 speed (−10, 0 and about +19 dB onto the tape), so the top end moves with INPUT as the machine's does
-on music. MENU > Tape models shows what each model is.
+on music (at the slower speeds leaning a shade darker than brighter). MENU > Tape models shows what each model is.
 
 The Mac build is AU and VST3, universal for Apple Silicon and Intel, and needs macOS 11 or later.
 The Windows build is a 64-bit VST3 for Windows 10 or 11. Builds are for personal use, so they are
