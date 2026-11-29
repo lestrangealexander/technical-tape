@@ -23,6 +23,11 @@
         k-th BRHF belongs to the k-th TRBL)
   FLUT  i32 nPeaks, (f32 hz, f32 rmsSec)[nPeaks], i32 nCont, (f32 hz, f32 psd s^2/Hz)[nCont], f32 maxDelaySec
   AGTB  i32 n, f32 drive0Db, f32 stepDb, f32 gainDb[n]
+  AGLT  i32 n, f32 level0Db, f32 stepDb, f32 mixLoudnessDb, f32 transferDb[n]
+                                       (0.9.6+, optional: auto gain that follows the source. The calibration
+                                        mix's loudness through the model less its loudness going in, at
+                                        level0Db + i * stepDb re its own level onto the tape; and the mix's
+                                        loudness going in, K-weighted, dB re full scale)
   META  UTF-8 JSON (provenance and QC; the engine ignores it)
 """
 from __future__ import annotations
@@ -74,6 +79,10 @@ class Model:
     ag_drive0: float
     ag_step: float
     ag_gain_db: np.ndarray
+    ag_level0: float = 0.0               # auto gain that follows the source (AGLT; empty: none)
+    ag_level_step: float = 1.5
+    ag_mix_loudness_db: float = 0.0
+    ag_transfer_db: np.ndarray = None
     meta: dict = field(default_factory=dict)
     flags: int = 0
     margin: float = 1.02
@@ -119,6 +128,9 @@ def write(path, m: Model):
     out.append(_chunk('FLUT', struct.pack('<i', len(fp)) + _f32(fp) + struct.pack('<i', len(fc)) + _f32(fc)
                       + struct.pack('<f', m.flutter_max_delay)))
     out.append(_chunk('AGTB', struct.pack('<iff', len(m.ag_gain_db), m.ag_drive0, m.ag_step) + _f32(m.ag_gain_db)))
+    if getattr(m, 'ag_transfer_db', None) is not None and len(m.ag_transfer_db) >= 2:
+        out.append(_chunk('AGLT', struct.pack('<ifff', len(m.ag_transfer_db), m.ag_level0, m.ag_level_step,
+                                              m.ag_mix_loudness_db) + _f32(m.ag_transfer_db)))
     out.append(_chunk('META', json.dumps(m.meta, separators=(',', ':')).encode('utf-8')))
     with open(path, 'wb') as fh:
         fh.write(b''.join(out))
@@ -169,6 +181,10 @@ def read(path) -> Model:
             fc = np.frombuffer(p, '<f4', 2 * c, o + 4).reshape(c, 2).copy()
             kw['flutter_peaks'], kw['flutter_cont'] = fp, fc
             kw['flutter_max_delay'] = struct.unpack_from('<f', p, o + 4 + 8 * c)[0]
+        elif tag == 'AGLT':
+            k, l0, st, ml = struct.unpack_from('<ifff', p, 0)
+            kw['ag_level0'], kw['ag_level_step'], kw['ag_mix_loudness_db'] = l0, st, ml
+            kw['ag_transfer_db'] = np.frombuffer(p, '<f4', k, 16).copy()
         elif tag == 'AGTB':
             k, d0, st = struct.unpack_from('<iff', p)
             kw['ag_drive0'], kw['ag_step'] = d0, st

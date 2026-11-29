@@ -76,7 +76,7 @@ saturate depends on what else is in the signal.
 | Dynamic range of captures | Repeats | Two passes (normal and hot). The hot pass's offsets are *measured*, not assumed: the input offset (searched over −3…+36 dB) from how the odd harmonics and the compression grow with level, the output offset from the gain at matching tape levels, then time and smooth phase per order. The normal pass stands up to its top level and the hot pass carries on above it; where both cover a level they are not averaged, because the hot pass is played back at another level and the 2nd harmonic, which partly comes from after the tape, follows the playback level |
 | Wow and flutter | Left out (Taupe); added in Taupe Studio | Measured: every sweep is de-warped (so kernels stay coherent to 22 kHz) and the warp itself, with the 3150 Hz tone, becomes the flutter model: discrete components plus a continuum, resynthesised as a fluctuating delay |
 | Hiss | De-noised | Left out. The noise is measured and used only to gate kernels |
-| Auto gain | — | Static loudness match per INPUT setting: the mix recorded through the machine (or, without one, a music-like loop at the same level) through the model, K-weighted, held at its loudness at INPUT 0, so AG on and off sound the same at INPUT 0 and only the saturation changes as INPUT turns. No follower, no pumping. (Up to 0.9.3 it was made on pink noise, whose treble collapses with drive at the slow speeds: music got up to 13 dB louder across INPUT at 3¾ ips) |
+| Auto gain | — | Loudness match per INPUT setting, at the source's own level: the mix recorded through the machine (or, without one, a music-like loop at the same level) through the model at every level from −54 to +38 dB says how its K-weighted loudness changes with level; a slow gated loudness meter on the input says where the source sits on that curve, and auto gain holds the output at its INPUT 0 loudness. AG on and off sound the same at INPUT 0, and only the saturation changes as INPUT turns, for material at any level. The meter is slow (30 s, gated as ITU-R BS.1770), so it doesn't ride a song's sections, and AG answers INPUT at once. (0.9.4 and 0.9.5 matched at the mix's own level only: a mix 10 dB hotter came out 6–7 dB quieter at INPUT +18. Up to 0.9.3 it was made on pink noise, whose treble collapses with drive at the slow speeds: music got up to 13 dB louder across INPUT at 3¾ ips) |
 
 ## 3. Signal flow (per channel, real time)
 
@@ -95,6 +95,9 @@ in ─► INPUT ─► ÷ refPeak ─► P(f) (min-phase FIR) ─► x_p
    (all branches delayed to the same D = 183 samples)                     ┘
          ─► wow & flutter (fractional delay, measured spectrum, one transport for both channels)
          ─► OUTPUT × auto gain ─► out          (BYPASS: 20 ms crossfade to the latency-matched dry signal)
+
+in ─► K-weighting ─► gated loudness, 30 s ─► s ─┐
+                                          INPUT ─┴─► auto gain = T(s) − T(s + INPUT) − INPUT
 ```
 
 - `K_nk` are kernels (uniformly partitioned FFT convolution, one frequency-domain delay line
@@ -125,6 +128,15 @@ in ─► INPUT ─► ÷ refPeak ─► P(f) (min-phase FIR) ─► x_p
   0.01 dB and a difference 36 dB down in the highs). A band costs an eighth
   to a quarter of branch 1. Only the selected speed's model runs, so a band costs CPU only at its
   own speed.
+- Auto gain: the source's level `s` (re the mix the model was calibrated on) is read before INPUT
+  by a K-weighted loudness meter: mean square over the channels in 100 ms blocks, gated over the last
+  30 s as ITU-R BS.1770 (blocks under −70 dB left out, then those 10 dB under the rest's mean). For
+  its first 2 s of signal it follows at once, so a fresh instance finds the level within a second or
+  so of music; then it moves at most 2 dB/s, and through silence it holds. `T` is the model's
+  loudness transfer (section 4, step 12; `s` is kept within −36 … +20 dB, where the table reaches at
+  any INPUT), so auto gain is 0 dB at INPUT 0 at every level. It is
+  worked out once per block and smoothed like OUTPUT; turning INPUT changes it at once, as the
+  meter reads the source before INPUT.
 
 ## 4. From captures to a model (`Tools/pipeline`)
 
@@ -188,8 +200,11 @@ in ─► INPUT ─► ÷ refPeak ─► P(f) (min-phase FIR) ─► x_p
 11. **Flutter.** Jitter from the de-warp plus the 3150 Hz tone (start/end transients trimmed):
     a spectrum of discrete peaks plus a 1/3-octave continuum.
 12. **Auto gain**: the music passes' mix (without music passes, `ds.program_loop`, a music-like loop
-    at the mix's level, −22 dBFS RMS) through the model at INPUT −18 … +18 dB in 1.5 dB steps;
-    K-weighted loudness held at INPUT 0's.
+    at the mix's level, −22 dBFS RMS) through the model at every level from −54 to +38 dB re the
+    mix (source level plus INPUT) in 1.5 dB steps; its gated K-weighted loudness out minus in is the
+    transfer `T` (`AGLT`). Auto gain for INPUT `d` on a source `s` dB from the mix is
+    `T(s) − T(s + d) − d`, which holds the output at its INPUT 0 loudness; the plugin reads `s`
+    (section 3). `AGTB`, the same at the mix's own level, is kept for models without `AGLT`.
 
 `extract.py` runs all of it for a folder of captures and writes, per tape and speed, the
 `.ttm` and an HTML QC report (calibration, warnings, response by level, compression curves
@@ -239,7 +254,9 @@ grid, pre-delay, look-ahead, release, captured range, margin), `PEMP` (|P| on a 
 grid), `BRCH` × K (order, mode, count, length, float16 kernels, float32 basis weights for
 mode 0), a `TRBL` (the band's high-pass and low-pass frequencies, its leak, its detector's energy
 window in ms and peak share) and `BRHF` (its kernels, laid out like `BRCH`) pair per treble band,
-`FLUT` (peaks, continuum, max delay), `AGTB` (auto-gain table) and `META` (JSON provenance and QC,
+`FLUT` (peaks, continuum, max delay), `AGTB` (auto-gain table at the mix's level), `AGLT` (the mix's
+loudness transfer against level, for auto gain at any source level: first level, step, the mix's
+gated loudness, the table; optional, and without it auto gain uses `AGTB`) and `META` (JSON provenance and QC,
 with the music fit's figures). Version 2 (no treble stage), 3 (one treble band, high-pass only), 4
 (no leak) and 5 (peak detectors) models still load. `Tools/pipeline/ttm.py` writes it; `Source/engine/TapeModel.cpp` reads it.
 
@@ -266,7 +283,8 @@ every setting from −18 to +18 dB in 1 dB steps.
 | Presence (2.5–5 kHz) driven hard: machine / 0.9.3 / 0.9.5 | +1.0 / +1.0 / +0.9 | +0.4 / +0.1 / −0.9 | +0.4 / −2.5 / −1.3 | +0.8 / +1.0 / +0.9 | −0.4 / −0.6 / −1.1 | −1.0 / −0.6 / −0.6 |
 | Top end from INPUT −18 to +18 dB: 0.9.3 → 0.9.5 | −1.5 → −1.0 dB | −0.3 → −1.0 dB | −18.0 → −4.0 dB | −0.1 → +0.2 dB | +0.1 → +0.0 dB | −10.7 → −4.1 dB |
 | … largest change per 1 dB of INPUT | 0.10 → 0.08 dB | 0.04 → 0.06 dB | 0.94 → 0.25 dB | 0.09 → 0.09 dB | 0.10 → 0.08 dB | 0.56 → 0.34 dB |
-| Loudness of the mix across INPUT with AG on (spread) | 3.5 dB → under 0.1 dB | 8.7 dB → under 0.1 dB | 13.5 dB → under 0.1 dB | 2.5 dB → under 0.1 dB | 6.5 dB → under 0.1 dB | 13.0 dB → under 0.1 dB |
+| Loudness of the mix across INPUT with AG on (spread): 0.9.3 → 0.9.5 | 3.5 dB → under 0.1 dB | 8.7 dB → under 0.1 dB | 13.5 dB → under 0.1 dB | 2.5 dB → under 0.1 dB | 6.5 dB → under 0.1 dB | 13.0 dB → under 0.1 dB |
+| … the mix 10 dB hotter / 10 dB quieter: 0.9.5 → 0.9.6 | 7.2 / 3.3 dB → under 0.1 dB | 7.6 / 3.6 dB → under 0.1 dB | 8.3 / 4.4 dB → under 0.1 dB | 7.2 / 3.8 dB → under 0.1 dB | 7.7 / 4.1 dB → under 0.1 dB | 8.3 / 4.7 dB → under 0.1 dB |
 | Treble stage (fitted): bands; detectors; shared pre-emphasis; leak; release | 10 kHz up; peak; α 0.125; leak 0.2; release 20 ms | 5–10 kHz and 10 kHz up; peak; α 0.25; leak 0; release 60 ms | 5–10 kHz and 10 kHz up; energy 20 ms + 0.5 peak; α 0.5; leak 0; release 20 ms | 10 kHz up; peak; α 0.875; leak 0.35; release 20 ms | 5 kHz up; peak; α 0.125; leak 0.05; release 40 ms | 5–10 kHz and 10 kHz up; energy 20 ms + 0.875 peak; α 0.625; leak 0; release 20 ms |
 | Pink noise to +13 VU: how far outside the machine (above its total power, or below the part that follows the input), rms | 0.54 dB | 1.51 dB | 1.25 dB | 0.52 dB | 2.01 dB | 1.13 dB |
 | … total power above 1.8 kHz per section | −0.0 / −0.3 / −0.4 / −0.3 / −0.2 / +0.1 dB | −0.2 / −1.1 / −1.7 / −2.4 / −1.1 / +0.3 dB | +0.4 / +0.1 / −0.4 / −0.3 / +2.4 / +4.3 dB | −0.1 / −0.1 / −0.2 / −0.0 / −0.2 / +0.2 dB | +0.0 / −1.2 / −2.5 / −2.5 / −0.8 / +0.9 dB | +0.4 / +0.4 / +0.4 / −0.7 / +5.9 / +7.9 dB |
@@ -285,7 +303,11 @@ Maxell level with it, the highs as a whole about 1 dB under; 0.9.4 had them 1 dB
 the music overall more closely, 0.46 and 0.51 dB, by staying brighter there); at 3¾ ips the top end
 is a shade darker than the machine's at 0 dB. Auto gain, made on
 the mix, holds its loudness to within 0.1 dB across the whole INPUT range (0.9.3, made on pink
-noise: up to 13.5 dB).
+noise: up to 13.5 dB), and since 0.9.6 it does so at any level of the source. 0.9.4 and 0.9.5 held
+it only at the mix's own level: the tape squeezes a hotter source more, so the same mix 10 dB
+hotter came out 6–7 dB quieter at INPUT +18 (and 1 dB louder at −18), 10 dB quieter 3–5 dB louder.
+Now the plugin reads how loud the source is (section 3) and takes the model's loudness curve at that
+level: within 0.02 dB in the C++ engine, the mix from 15 dB quieter to 15 dB hotter.
 
 **ATR**
 
@@ -400,8 +422,13 @@ real ATR 3¾ ips model.
   machine about as an energy detector says, pink noise's (continuous, dense highs) more as a peak
   detector says. The fit takes a mix of the two, weighted to music. Pink noise driven far past any INPUT
   setting (the hot pass's, +22 VU and up) still comes out brighter than the machine's.
-- Auto gain is calibrated on one mix (the music recordings'): material with a very different balance or
-  level drifts by a dB or two at the ends of the INPUT range, as with any static auto gain.
+- Auto gain follows the source's level but knows one mix's balance (the music recordings'): material
+  with a very different balance, such as a bass-heavy drum loop, drifts by up to 2.5 dB across the
+  INPUT range at 3¾ and 7½ ips. Its meter finds the level within a second or so of music, and follows
+  a real change of level (an upstream fader, another song) over 15–20 s: just after a 10 dB jump,
+  at INPUT +12 at 3¾ ips, the loudness is out by up to 1.8 dB, half a dB after 15 s. Through a song,
+  its sections move it by a few tenths of a dB (up to 0.5 dB at INPUT +18), so the tape's own
+  squeeze of the loud ones stays.
 - The leak (a treble band's detector hearing the rest of the signal) fitted at 15 ips (0.2 and 0.35,
   with peak detectors), never at the slower speeds, where it dulled a mix's highs far too fast.
 - Above the normal pass's top (+12 VU) the 2nd harmonic is the hot pass's, which was played back

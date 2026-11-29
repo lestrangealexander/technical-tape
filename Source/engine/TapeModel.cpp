@@ -85,6 +85,26 @@ float ModelData::autoGainDb (float driveDb) const noexcept
     return agGainDb[(size_t) i] + t * (agGainDb[(size_t) i + 1] - agGainDb[(size_t) i]);
 }
 
+float ModelData::transferDb (float x) const noexcept
+{
+    const size_t n = agTransferDb.size();
+    if (n == 0) return 0.0f;
+    if (n == 1) return agTransferDb[0];
+    const float idx = (x - agLevel0) / agLevelStep;
+    const float last = (float) (n - 1);
+    if (idx <= 0.0f) return agTransferDb[0] + idx * (agTransferDb[1] - agTransferDb[0]);
+    if (idx >= last) return agTransferDb[n - 1] + (idx - last) * (agTransferDb[n - 1] - agTransferDb[n - 2]);
+    const int i = (int) idx;
+    const float t = idx - (float) i;
+    return agTransferDb[(size_t) i] + t * (agTransferDb[(size_t) i + 1] - agTransferDb[(size_t) i]);
+}
+
+float ModelData::autoGainDb (float driveDb, float sourceDb) const noexcept
+{
+    if (agTransferDb.size() < 2) return autoGainDb (driveDb);
+    return transferDb (sourceDb) - transferDb (sourceDb + driveDb) - driveDb;
+}
+
 std::string parseModel (const void* data, size_t size, ModelData& out)
 {
     const auto* b = static_cast<const uint8_t*> (data);
@@ -187,6 +207,19 @@ std::string parseModel (const void* data, size_t size, ModelData& out)
             out.agDrive0 = r.get<float>();
             out.agStep = r.get<float>();
             if (n > 0 && n < 10000) r.floats (out.agGainDb, (size_t) n);
+        }
+        else if (t == "AGLT")
+        {
+            const int n = r.get<int32_t>();
+            out.agLevel0 = r.get<float>();
+            out.agLevelStep = r.get<float>();
+            out.agMixLoudnessDb = r.get<float>();
+            if (! (out.agLevelStep > 0.0f) || n < 2 || n > 10000 || ! std::isfinite (out.agLevel0)
+                || ! std::isfinite (out.agLevelStep) || ! std::isfinite (out.agMixLoudnessDb))
+                return "bad auto gain transfer table";
+            if (r.floats (out.agTransferDb, (size_t) n))
+                for (float v : out.agTransferDb)
+                    if (! std::isfinite (v)) return "bad auto gain transfer table";
         }
         else if (t == "META")
         {

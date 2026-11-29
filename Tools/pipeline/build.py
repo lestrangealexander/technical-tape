@@ -733,6 +733,43 @@ def flutter_model(results):
     return np.array(peaks).reshape(-1, 2), np.stack([grid, cont_g], axis=1), max_delay, wf
 
 
+AG_LEVELS = (-54.0, 38.0, 1.5)          # the auto gain transfer table: from, to, step (dB re the mix's own level)
+
+
+def loudness_transfer(model, renderer, x):
+    """Auto gain that follows the source (0.9.6). The calibration mix x through the model at every level
+    from -54 to +38 dB re its own (the source's level re the mix, plus INPUT): T, its loudness out less its
+    loudness in, gated as the plugin reads loudness (ds.gated_loudness_db); and its loudness in. The
+    plugin reads its source's level s against the mix's and sets AG = T(s) - T(s + INPUT) - INPUT: as loud
+    as at INPUT 0 for a source at any level, and 0 dB at INPUT 0. A table at one level (auto_gain_table)
+    held only the mix's own level: 10 dB hotter, it came out 7 dB quieter at INPUT +18 at 3.75 ips."""
+    import os
+    import tempfile
+    levels = np.arange(AG_LEVELS[0], AG_LEVELS[1] + 1e-9, AG_LEVELS[2])
+    lin = ds.gated_loudness_db(x, FS)
+    with tempfile.TemporaryDirectory() as d:
+        mp = os.path.join(d, 'm.ttm')
+        ttm.write(mp, model)
+        ys = render_cpp(renderer, mp, [(x, float(lv)) for lv in levels], 2)
+    T = np.array([ds.gated_loudness_db(y, FS) - (lin + lv) for lv, y in zip(levels, ys)])
+    return float(levels[0]), float(AG_LEVELS[2]), float(lin), T
+
+
+def set_auto_gain_transfer(model, renderer, x, log=print):
+    """Puts the transfer table (loudness_transfer) in the model, and the one-level table (AGTB, for older
+    plugins) from it."""
+    l0, st, lin, T = loudness_transfer(model, renderer, x)
+    model.ag_level0, model.ag_level_step, model.ag_mix_loudness_db = l0, st, lin
+    model.ag_transfer_db = T.astype(np.float32)
+    lv = l0 + st * np.arange(len(T))
+    Tf = lambda v: float(np.interp(v, lv, T))                          # noqa: E731
+    drives = model.ag_drive0 + model.ag_step * np.arange(len(model.ag_gain_db))
+    model.ag_gain_db = np.array([Tf(0.0) - Tf(d) - d for d in drives], np.float32)
+    ag = lambda d, s_: Tf(s_) - Tf(s_ + d) - d                         # noqa: E731
+    log(f'  auto gain follows the source (the mix at {lin:.1f} dB K-weighted): at INPUT +18 '
+        + ', '.join(f'{ag(18.0, s_):+.1f} dB for a source {s_:+.0f} dB' for s_ in (-10.0, 0.0, 10.0)))
+
+
 def auto_gain_table(model, log, renderer=None, x=None):
     """Auto gain: at each INPUT, the gain that keeps the output as loud (K-weighted) as at INPUT 0, on music:
     x (the mix recorded through the machine, where there is one) or a music-like loop (ds.program_loop). 0 dB
@@ -1425,6 +1462,8 @@ def build(tape, speed, r0, r6, out_path, log=print, extra_meta=None, broadband=T
     model.ag_drive0, model.ag_step, model.ag_gain_db = d0, st, g.astype(np.float32)
     log(f'  auto gain ({"on the music" if music else "on a music-like loop"}): {g[0]:+.1f} dB at -18, '
         f'{g[12]:+.2f} dB at 0, {g[-1]:+.1f} dB at +18 drive')
+    if renderer:
+        set_auto_gain_transfer(model, renderer, music_targets(music)[0]['x'] if music else ds.program_loop(6.0, FS), log)
     ttm.write(out_path, model)
     return model, dict(levels=levels, H=H, Hg=Hg, noise=noise, presence=presence, K=K, pemp=(pf, pdb, pinfo),
                        Lgrid=Lgrid, info=info, Kspec=Kspec, levels_x=levels_x, Hg_x=Hg_x, Khf=parts.get('Khf'),

@@ -127,6 +127,130 @@ private:
 };
 
 //==============================================================================
+/** How loud the source is, for auto gain: K-weighted (ITU-R BS.1770) mean square over channels, in 100 ms
+    blocks, gated over the last 30 s (blocks under -70 dB left out, then those 10 dB under the rest's mean),
+    dB re full scale as Tools/pipeline/dsp_shared.gated_loudness_db. Held through silence. Until it has heard
+    kWarmS of signal it follows at once (a fresh instance finds the level within a block or two); after that
+    it moves at most kSlowDbPerS. The long window is so that auto gain stays put through a song's sections,
+    leaving the tape's own squeeze of the loud ones alone, and still follows a real change of level (an
+    upstream fader, another song) within 15-20 s. Allocates in prepare() only. */
+class SourceLoudness
+{
+public:
+    static constexpr double kBlockS = 0.1, kWindowS = 30.0, kWarmS = 2.0;
+    static constexpr double kSlowDbPerS = 2.0, kAbsGateDb = -70.0, kRelGateDb = -10.0;
+
+    void prepare (double fs, int channels, float startDb)
+    {
+        ch = std::max (1, channels);
+        stage.assign ((size_t) ch * 2, {});
+        // BS.1770 pre-filter (high shelf) and RLB high-pass, for any rate (as libebur128 derives them)
+        {
+            const double f0 = 1681.974450955533, G = 3.999843853973347, Q = 0.7071752369554196;
+            const double K = std::tan (3.14159265358979323846 * f0 / fs);
+            const double Vh = std::pow (10.0, G / 20.0), Vb = std::pow (Vh, 0.4996667741545416);
+            const double a0 = 1.0 + K / Q + K * K;
+            shelfB[0] = (Vh + Vb * K / Q + K * K) / a0;
+            shelfB[1] = 2.0 * (K * K - Vh) / a0;
+            shelfB[2] = (Vh - Vb * K / Q + K * K) / a0;
+            shelfA[1] = 2.0 * (K * K - 1.0) / a0;
+            shelfA[2] = (1.0 - K / Q + K * K) / a0;
+        }
+        {
+            const double f0 = 38.13547087602444, Q = 0.5003270373238773;
+            const double K = std::tan (3.14159265358979323846 * f0 / fs);
+            const double a0 = 1.0 + K / Q + K * K;
+            hpA[1] = 2.0 * (K * K - 1.0) / a0;
+            hpA[2] = (1.0 - K / Q + K * K) / a0;
+        }
+        blockLen = std::max (1, (int) std::lround (kBlockS * fs));
+        blocks.assign ((size_t) std::lround (kWindowS / kBlockS), 0.0);
+        slow = kSlowDbPerS * kBlockS;
+        warmBlocks = (int) std::lround (kWarmS / kBlockS);
+        levelDb = startDb;
+        reset();
+    }
+
+    /** Back to silence; the level read so far is kept. */
+    void reset() noexcept
+    {
+        for (auto& st : stage) st = {};
+        std::fill (blocks.begin(), blocks.end(), 0.0);
+        acc = 0.0;
+        accN = 0;
+        pos = 0;
+        heard = 0;
+    }
+
+    /** One block of the source, channel-major (x[c][i]). */
+    void process (const std::vector<std::vector<float>>& x, int channels, int n) noexcept
+    {
+        const int nc = std::min (channels, ch);
+        for (int i = 0; i < n; ++i)
+        {
+            double sq = 0.0;
+            for (int c = 0; c < nc; ++c)
+            {
+                const double y = filter (c, (double) x[(size_t) c][(size_t) i]);
+                sq += y * y;
+            }
+            acc += sq / (double) nc;
+            if (++accN == blockLen)
+                endBlock();
+        }
+    }
+
+    float levelDbNow() const noexcept { return levelDb; }
+
+private:
+    struct Stage { double z1 = 0.0, z2 = 0.0; };
+
+    double filter (int c, double x) noexcept
+    {
+        Stage& s1 = stage[(size_t) c * 2];
+        double y = shelfB[0] * x + s1.z1;
+        s1.z1 = shelfB[1] * x - shelfA[1] * y + s1.z2;
+        s1.z2 = shelfB[2] * x - shelfA[2] * y;
+        Stage& s2 = stage[(size_t) c * 2 + 1];
+        const double v = y;
+        y = v + s2.z1;
+        s2.z1 = -2.0 * v - hpA[1] * y + s2.z2;
+        s2.z2 = v - hpA[2] * y;
+        return y;
+    }
+
+    void endBlock() noexcept
+    {
+        blocks[pos] = acc / (double) accN;
+        pos = pos + 1 == blocks.size() ? 0 : pos + 1;
+        acc = 0.0;
+        accN = 0;
+        const double absGate = std::pow (10.0, kAbsGateDb / 10.0);
+        double sum = 0.0;
+        int k = 0;
+        for (double p : blocks)
+            if (p > absGate) { sum += p; ++k; }
+        if (k == 0) return;                                   // silence: hold
+        const double relGate = sum / k * std::pow (10.0, kRelGateDb / 10.0);
+        double sum2 = 0.0;
+        int k2 = 0;
+        for (double p : blocks)
+            if (p > absGate && p > relGate) { sum2 += p; ++k2; }
+        const double target = 10.0 * std::log10 (sum2 / std::max (1, k2));
+        if (blocks[(pos + blocks.size() - 1) % blocks.size()] > absGate) ++heard;
+        levelDb = heard <= warmBlocks ? (float) target
+                                      : (float) std::clamp (target, (double) levelDb - slow, (double) levelDb + slow);
+    }
+
+    int ch = 1, blockLen = 4800, warmBlocks = 20, accN = 0, heard = 0;
+    size_t pos = 0;
+    double shelfB[3] {}, shelfA[3] {}, hpA[3] {};
+    double acc = 0.0, slow = 0.2;
+    std::vector<Stage> stage;
+    std::vector<double> blocks;
+    float levelDb = -22.0f;
+};
+
 /** The look-ahead peak detector of the pre-emphasised signal:
     max(analytic envelope, |x|) -> sliding max over A -> moving average over A -> exponential release.
     With an energy window W > 0 the envelope is sqrt(2 * mean(x^2)) over the last W samples instead (a sine

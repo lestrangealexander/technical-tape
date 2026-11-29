@@ -247,6 +247,19 @@ def k_loudness_db(x):
     return 10 * np.log10(np.mean(y ** 2) + 1e-30)
 
 
+def gated_loudness_db(x, fs=48000):
+    """K-weighted loudness as the plugin's auto gain reads its source (SourceLoudness in Source/engine/Dsp.h):
+    100 ms blocks, those under -70 dB left out, then those 10 dB under the rest's mean."""
+    y = ss.sosfilt(K_SOS_48K, x)
+    n = int(round(0.1 * fs))
+    p = np.mean(y[:len(y) // n * n].reshape(-1, n) ** 2, axis=1)
+    p = p[p > 10 ** (-70 / 10)]
+    if len(p) == 0:
+        return -200.0
+    p = p[p > np.mean(p) * 10 ** (-10 / 10)]
+    return float(10 * np.log10(np.mean(p)))
+
+
 # ------------------------------------------------------------------ C++ emitter
 def emit_cpp(path):
     def arr(name, h):

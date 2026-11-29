@@ -248,6 +248,10 @@ private:
     int fifoPos = 0;
     std::atomic<float> meterIn { 0.0f }, meterOut { 0.0f };
     float vuIn = 0.0f, vuOut = 0.0f, vuCoef = 0.0f;
+    SourceLoudness source;              // how loud what comes in is, for auto gain
+
+    /** Auto gain (dB) for the current model at this INPUT, for the source as loud as it now is. */
+    float autoGainNow (const ModelData& m, float inputDb) const noexcept;
 };
 
 } // namespace tt

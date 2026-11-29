@@ -727,7 +727,8 @@ void TapeEngine::prepare (double sampleRate, int, int channels)
     flutter[0].setSpec (&flutterSpecs[(size_t) curModel], 1);
     phase = Phase::Steady;
     driveGain = std::pow (10.0f, pending.inputDb / 20.0f);
-    const float ag = pending.autoGain ? models[(size_t) curModel]->autoGainDb (pending.inputDb) : 0.0f;
+    source.prepare (fs, numCh, models[(size_t) curModel]->agMixLoudnessDb);
+    const float ag = pending.autoGain ? autoGainNow (*models[(size_t) curModel], pending.inputDb) : 0.0f;
     outGain = std::pow (10.0f, (pending.outputDb + ag) / 20.0f);
     wfAmount = pending.wowFlutter;
     bypassMix = pending.bypass ? 1.0f : 0.0f;
@@ -738,9 +739,17 @@ void TapeEngine::prepare (double sampleRate, int, int channels)
     worker = std::thread ([this] { workerLoop(); });
 }
 
+float TapeEngine::autoGainNow (const ModelData& m, float inputDb) const noexcept
+{
+    // the source re the model's calibration mix, kept to where the transfer table was measured
+    const float sourceDb = std::clamp (source.levelDbNow() - m.agMixLoudnessDb, -36.0f, 20.0f);
+    return m.autoGainDb (inputDb, sourceDb);
+}
+
 void TapeEngine::reset()
 {
     if (! prepared) return;
+    source.reset();
     cores[active].reset();
     for (auto& d : fdelay) d.reset();
     for (auto& d : dryDelay) d.reset();
@@ -800,8 +809,9 @@ void TapeEngine::processBlock() noexcept
     }
 
     const ModelData* modelNow = models[(size_t) curModel];
+    source.process (inFifo, numCh, B);
     const float driveTarget = std::pow (10.0f, cur.inputDb / 20.0f);
-    const float ag = cur.autoGain ? modelNow->autoGainDb (cur.inputDb) : 0.0f;
+    const float ag = cur.autoGain ? autoGainNow (*modelNow, cur.inputDb) : 0.0f;
     const float outTarget = std::pow (10.0f, (cur.outputDb + ag) / 20.0f);
     const float wfTarget = std::clamp (cur.wowFlutter, 0.0f, 2.0f);
     const float bypassTarget = cur.bypass ? 1.0f : 0.0f;

@@ -138,13 +138,24 @@ def plot_flutter(model):
 
 
 def plot_autogain(model):
-    fig, ax = _fig(7.2, 2.4)
-    g = np.asarray(model.ag_gain_db, float)
-    d = model.ag_drive0 + model.ag_step * np.arange(len(g))
-    ax.plot(d, g, color=SERIES[2], lw=1.6)
+    import refengine as re_
+    fig, ax = _fig(7.2, 2.6)
+    d = np.arange(-18.0, 18.01, 0.5)
+    if getattr(model, 'ag_transfer_db', None) is not None:
+        for k, s_ in enumerate((-10.0, 0.0, 10.0)):
+            ax.plot(d, [re_.auto_gain_db(model, v, s_) + v for v in d], color=SERIES[k], lw=1.6,
+                    label=f'source {s_:+.0f} dB re the mix')
+        ax.legend(loc='upper left', fontsize=8)
+        ax.set_ylabel('make-up + INPUT (dB)')
+        ax.set_title('Auto gain: what it gives back beyond undoing INPUT, for sources at three levels',
+                     loc='left', fontsize=10, color=INK)
+    else:
+        g = np.asarray(model.ag_gain_db, float)
+        dd = model.ag_drive0 + model.ag_step * np.arange(len(g))
+        ax.plot(dd, g, color=SERIES[2], lw=1.6)
+        ax.set_ylabel('AG make-up (dB)')
+        ax.set_title('Auto gain: loudness-matched make-up for each INPUT setting', loc='left', fontsize=10, color=INK)
     ax.set_xlabel('INPUT (dB)')
-    ax.set_ylabel('AG make-up (dB)')
-    ax.set_title('Auto gain: loudness-matched make-up for each INPUT setting', loc='left', fontsize=10, color=INK)
     return _png(fig)
 
 

@@ -60,7 +60,7 @@ Presets are stored in `~/Library/Audio/Presets/Sound Aquarium/Technical Tape` (M
 | 3¾ / 7½ / 15 | tape speed |
 | INPUT | how hard the tape is driven (−18 … +18 dB); 0 VU = −18 dBFS RMS. At 15 ips the ATR stays under 1 % distortion to about +6 VU, saturates from +9 VU and is close to square-wave clipping above +25 VU; all of it is measured |
 | OUTPUT | output level (−18 … +18 dB) |
-| AG | auto gain: holds the loudness as INPUT changes, so only the saturation changes (on by default; at INPUT 0 it changes nothing) |
+| AG | auto gain: holds the loudness as INPUT changes, so only the saturation changes (on by default; at INPUT 0 it changes nothing). It listens to how loud the source is, so it holds at any level: it finds the level within a second or so of playback, and follows a big change upstream over 15–20 s |
 | BYPASS | latency-matched, click-free bypass |
 | OS | oversampling 1X … 16X (default 8X: alias-free for every harmonic) |
 | MENU | presets, wow & flutter amount (0–200 %, default as measured), interface size, model info |

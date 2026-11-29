@@ -59,13 +59,25 @@ struct ModelData
     float flutterMaxDelay = 0.0f;                         // s
 
     float agDrive0 = -18.0f, agStep = 1.5f;
-    std::vector<float> agGainDb;
+    std::vector<float> agGainDb;         // auto gain at each INPUT for the calibration mix at its own level
+
+    // Auto gain that follows the source (the optional AGLT chunk): the calibration mix's loudness through the model less
+    // its loudness going in, at x dB re its own level onto the tape (x = the source's level re the mix plus
+    // INPUT), from agLevel0 in agLevelStep steps; and the mix's loudness going in (K-weighted mean square,
+    // dB re full scale), against which the source's level is read
+    float agLevel0 = 0.0f, agLevelStep = 1.5f, agMixLoudnessDb = 0.0f;
+    std::vector<float> agTransferDb;
 
     std::string metaJson;
     uint64_t serial = 0;                 // unique per parse: the prepared-model cache's key
 
-    /** Auto-gain compensation (dB) for an input drive (dB). */
+    /** Auto-gain compensation (dB) for an input drive (dB), the calibration mix at its own level. */
     float autoGainDb (float driveDb) const noexcept;
+    /** Auto-gain compensation (dB) for an input drive (dB) and a source sourceDb louder than the calibration
+        mix: what keeps it as loud as at INPUT 0 (so 0 dB at INPUT 0). Without a transfer table, autoGainDb. */
+    float autoGainDb (float driveDb, float sourceDb) const noexcept;
+    /** The transfer table at x dB, linearly interpolated, its end slopes continued. */
+    float transferDb (float x) const noexcept;
 };
 
 /** Parses a .ttm image. Returns an empty string on success, otherwise what's wrong. */

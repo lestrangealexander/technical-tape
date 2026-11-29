@@ -185,7 +185,22 @@ def process(model, x, fs=48000.0, drive_db=0.0, factor=8, max_order=None, auto_g
     return y
 
 
-def auto_gain_db(model, drive_db):
+def auto_gain_db(model, drive_db, source_db=0.0):
+    """Auto gain at INPUT drive_db for a source source_db louder than the model's calibration mix (with a
+    transfer table; without one, the mix's own level). ModelData::autoGainDb in Source/engine."""
+    T = getattr(model, 'ag_transfer_db', None)
+    if T is not None and len(T) >= 2:
+        T = np.asarray(T, float)
+        idx = lambda v: (v - model.ag_level0) / model.ag_level_step     # noqa: E731
+
+        def tf(v):
+            i = idx(v)
+            if i <= 0:
+                return T[0] + i * (T[1] - T[0])
+            if i >= len(T) - 1:
+                return T[-1] + (i - len(T) + 1) * (T[-1] - T[-2])
+            return float(np.interp(i, np.arange(len(T)), T))
+        return tf(source_db) - tf(source_db + drive_db) - drive_db
     g = np.asarray(model.ag_gain_db, float)
     idx = (drive_db - model.ag_drive0) / model.ag_step
     return float(np.interp(idx, np.arange(len(g)), g))
